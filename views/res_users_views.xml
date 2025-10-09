@@ -34,7 +34,7 @@
         <field name="model">res.users</field>
         <field name="inherit_id" ref="base.view_users_tree"/>
         <field name="arch" type="xml">
-            <xpath expr="//tree" position="inside">
+            <xpath expr="//list" position="inside">
                 <field name="singpass_sub"/>
                 <field name="singpass_provider_id"/>
                 <field name="last_singpass_login"/>

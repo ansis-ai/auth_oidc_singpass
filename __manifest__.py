@@ -42,7 +42,7 @@
         'data/auth_oauth_provider_data.xml',
         # finally views – now columns exist
         'views/auth_oauth_provider_views.xml',
-        # 'views/res_users_views.xml',
+        'views/res_users_views.xml',
     ],
     'demo': [],
     'images': [],

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <!-- Extend provider form to show private_key_jwt fields when Singpass is enabled -->
+  <record id="view_oauth_provider_form_inherit_singpass_jwt" model="ir.ui.view">
+    <field name="name">auth.oauth.provider.form.inherit.singpass.jwt</field>
+    <field name="model">auth.oauth.provider</field>
+    <field name="inherit_id" ref="auth_oauth.view_oauth_provider_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//sheet//group[last()]" position="after">
+        <group string="JWT Client Assertion (private_key_jwt)" invisible="not is_singpass_enabled">
+          <field name="token_endpoint_auth_method"/>
+          <field name="jwt_signing_alg"/>
+          <field name="jwt_kid"/>
+          <field name="jwt_issuer"/>
+          <field name="jwt_audience"/>
+          <field name="jwt_private_key" widget="ace" options="{'mode': 'text'}" placeholder="-----BEGIN PRIVATE KEY-----..."/>
+        </group>
+      </xpath>
+    </field>
+  </record>
+</odoo>

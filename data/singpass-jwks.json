@@ -1,0 +1,13 @@
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "kid": "my-singpass-key-1",
+      "crv": "P-256",
+      "x": "-AJpnUAgYrtCIyYV-eqExDfvwbpPdSB5kOLFLlwNZB8",
+      "y": "fMWdyEkdgfR9fJ36Ib9SONbW1KM8hBFZGAJcbLM8rNY",
+      "use": "sig",
+      "alg": "ES256"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- Extend Users form to show Singpass fields -->
+    <record id="view_users_form_inherit_singpass" model="ir.ui.view">
+        <field name="name">res.users.form.inherit.singpass</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Singpass">
+                    <group>
+                        <group>
+                            <field name="singpass_sub" readonly="1"/>
+                            <field name="singpass_provider_id" readonly="1"/>
+                            <field name="last_singpass_login" readonly="1"/>
+                            <field name="singpass_access_token_expiry" readonly="1"/>
+                            <field name="singpass_uinfin" readonly="1"/>
+                            <field name="singpass_full_name" readonly="1"/>
+                            <field name="singpass_birthdate" readonly="1"/>
+                            <field name="singpass_txn_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="singpass_claims" readonly="1" nolabel="1"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Add Singpass columns to Users list -->
+    <record id="view_users_tree_inherit_singpass" model="ir.ui.view">
+        <field name="name">res.users.tree.inherit.singpass</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//tree" position="inside">
+                <field name="singpass_sub"/>
+                <field name="singpass_provider_id"/>
+                <field name="last_singpass_login"/>
+                <field name="singpass_uinfin"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Add filter to search users with Singpass linkage -->
+    <record id="view_users_filter_inherit_singpass" model="ir.ui.view">
+        <field name="name">res.users.search.inherit.singpass</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter string="Has Singpass" name="has_singpass" domain="[('singpass_sub','!=',False)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

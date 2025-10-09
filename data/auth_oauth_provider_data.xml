@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        
+        <!-- Singpass OIDC Provider (Staging) -->
+        <record id="provider_singpass_staging" model="auth.oauth.provider">
+            <field name="name">Singpass (Staging)</field>
+            <field name="client_id">3Z6oKigSyhZ2ylkWF5WC7P7OwhHSbw8F</field>
+            <field name="auth_endpoint">https://stg-id.singpass.gov.sg/auth</field>
+            <field name="scope">openid</field>
+            <field name="validation_endpoint">https://stg-id.singpass.gov.sg/token</field>
+            <field name="token_endpoint">https://stg-id.singpass.gov.sg/token</field>
+            <field name="data_endpoint">https://stg-id.singpass.gov.sg/userinfo</field>
+            <field name="enabled">False</field>
+            <field name="css_class">fa fa-id-card</field>
+            <field name="body">Singpass (Staging)</field>
+            <field name="sequence">10</field>
+            <!-- Singpass specific fields -->
+            <field name="is_singpass_enabled">True</field>
+            <field name="singpass_discovery_url">https://stg-id.singpass.gov.sg/.well-known/openid-configuration</field>
+            <!-- OIDC flow (auth_oidc) -->
+            <field name="flow">id_token_code</field>
+            <!-- scope field is already set above -->
+            <field name="singpass_user_mapping">{"sub": "sub", "nonce": "nonce"}</field>
+        </record>
+
+        <!-- Singpass Production Provider -->
+        <record id="provider_singpass_prod" model="auth.oauth.provider">
+            <field name="name">Singpass Production</field>
+            <field name="client_id">your-singpass-prod-client-id</field>
+            <field name="auth_endpoint">https://id.singpass.gov.sg/auth</field>
+            <field name="scope">openid</field>
+            <field name="validation_endpoint">https://id.singpass.gov.sg/token</field>
+            <field name="token_endpoint">https://id.singpass.gov.sg/token</field>
+            <field name="data_endpoint">https://id.singpass.gov.sg/userinfo</field>
+            <field name="enabled">False</field>
+            <field name="css_class">fa fa-id-card</field>
+            <field name="body">Singpass (Production)</field>
+            <field name="sequence">20</field>
+            <!-- Singpass specific fields -->
+            <field name="is_singpass_enabled">True</field>
+            <field name="singpass_discovery_url">https://id.singpass.gov.sg/.well-known/openid-configuration</field>
+            <!-- OIDC flow (auth_oidc) -->
+            <field name="flow">id_token_code</field>
+            <!-- scope field is already set above -->
+            <field name="singpass_user_mapping">{"sub": "sub", "nonce": "nonce"}</field>
+        </record>
+
+
+    </data>
+</odoo>

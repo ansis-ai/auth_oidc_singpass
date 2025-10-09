@@ -7,7 +7,7 @@
             <field name="name">Singpass (Staging)</field>
             <field name="client_id">3Z6oKigSyhZ2ylkWF5WC7P7OwhHSbw8F</field>
             <field name="auth_endpoint">https://stg-id.singpass.gov.sg/auth</field>
-            <field name="scope">openid</field>
+            <field name="scope">openid profile email</field>
             <field name="validation_endpoint">https://stg-id.singpass.gov.sg/token</field>
             <field name="token_endpoint">https://stg-id.singpass.gov.sg/token</field>
             <field name="data_endpoint">https://stg-id.singpass.gov.sg/userinfo</field>
@@ -29,7 +29,7 @@
             <field name="name">Singpass Production</field>
             <field name="client_id">your-singpass-prod-client-id</field>
             <field name="auth_endpoint">https://id.singpass.gov.sg/auth</field>
-            <field name="scope">openid</field>
+            <field name="scope">openid profile email</field>
             <field name="validation_endpoint">https://id.singpass.gov.sg/token</field>
             <field name="token_endpoint">https://id.singpass.gov.sg/token</field>
             <field name="data_endpoint">https://id.singpass.gov.sg/userinfo</field>

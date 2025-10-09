@@ -152,13 +152,18 @@ class ResUsers(models.Model):
             if not oauth_uid:
                 raise AccessDenied('Missing Singpass subject identity')
 
-            # Persist raw claims for UI display
-            if validation:
-                # store only selected claims to text for visibility
-                try:
-                    self.env.user.write({'singpass_claims': json.dumps(validation)})
-                except Exception:
-                    _logger.debug('Unable to persist singpass_claims for current user')
+            # Fetch UserInfo (MyInfo) with access token and merge with ID token claims
+            access_token = params.get('access_token')
+            combined_claims = dict(validation or {})
+            try:
+                if access_token and provider_rec:
+                    userinfo = provider_rec._get_user_info_from_singpass(access_token)
+                    if isinstance(userinfo, dict):
+                        combined_claims.update({k: v for k, v in userinfo.items() if v not in (None, '')})
+            except Exception:
+                _logger.debug('Failed to merge Singpass userinfo into claims')
+
+            # Do not persist on env.user; defer until we match/create the correct user
 
             # Search mapping with provider_id (int)
             user = self.search(
@@ -167,28 +172,92 @@ class ResUsers(models.Model):
             )
             if user:
                 # Keep access token in sync
-                token = params.get('access_token')
-                if token:
-                    user.write({'oauth_access_token': token})
+                if access_token:
+                    user.write({'oauth_access_token': access_token})
                 # update last login
                 user.write({'last_singpass_login': fields.Datetime.now(), 'singpass_provider_id': provider_id})
+                # Persist merged claims on the matched user
+                try:
+                    if combined_claims:
+                        user.write({'singpass_claims': json.dumps(combined_claims)})
+                except Exception:
+                    _logger.debug('Unable to persist singpass_claims on matched user')
+                # Optionally update user basic fields from merged claims
+                try:
+                    self._update_user_from_singpass_claims(user, combined_claims)
+                except Exception:
+                    _logger.debug('Skipping user field updates from claims')
                 return user.login
 
             # Respect context flag to not auto-create
             if self.env.context.get('no_user_creation'):
                 return None
 
-            # Reuse base auth_oauth user values
-            values = self._generate_signup_values(provider_id, validation, params)
-
-            state = json.loads(params.get('state', '{}'))
-            token = state.get('t')  # signup token
-            login, _ = self.signup(values, token)
-            # set provider and last login for newly created current user record
-            created = self.search([('login', '=', login)], limit=1)
-            if created:
+            # Create user directly when allowed, without relying on signup token
+            if provider_rec and getattr(provider_rec, 'auto_create_users', True):
+                # Prepare base values similar to _generate_signup_values
+                portal_group = self.env.ref('base.group_portal', raise_if_not_found=False)
+                values = {
+                    'name': combined_claims.get('name') or combined_claims.get('given_name') or combined_claims.get('email') or oauth_uid,
+                    'login': combined_claims.get('email') or oauth_uid,
+                    'email': combined_claims.get('email') or None,
+                    'oauth_provider_id': provider_id,
+                    'oauth_uid': oauth_uid,
+                    'active': True,
+                }
+                # Assign only portal group at creation to ensure single user type
+                if portal_group:
+                    values['groups_id'] = [(6, 0, [portal_group.id])]
+                # Create user record
+                created = self.create(values)
+                # Link provider specifics
                 created.write({'singpass_provider_id': provider_id, 'last_singpass_login': fields.Datetime.now()})
-            return login
+                if access_token:
+                    created.write({'oauth_access_token': access_token})
+                # Persist merged claims on created user
+                try:
+                    if combined_claims:
+                        created.write({'singpass_claims': json.dumps(combined_claims)})
+                except Exception:
+                    _logger.debug('Unable to persist singpass_claims on created user')
+                # Apply custom mapping and partner updates
+                try:
+                    self._update_user_from_singpass_claims(created, combined_claims)
+                except Exception:
+                    _logger.debug('Skipping field sync for newly created user')
+                # Ensure portal access and avoid mixed user types (internal + portal)
+                portal_group = self.env.ref('base.group_portal', raise_if_not_found=False)
+                if portal_group:
+                    # Replace groups entirely with portal to prevent ValidationError
+                    created.sudo().write({'groups_id': [(6, 0, [portal_group.id])]})
+                    _logger.info('Assigned portal-only group to new Singpass user %s', created.login)
+                return created.login
+            else:
+                # Fallback to original signup-based creation when auto create disabled
+                values = self._generate_signup_values(provider_id, combined_claims, params)
+                state = json.loads(params.get('state', '{}'))
+                token = state.get('t')  # signup token
+                login, _ = self.signup(values, token)
+                created = self.search([('login', '=', login)], limit=1)
+                if created:
+                    created.write({'singpass_provider_id': provider_id, 'last_singpass_login': fields.Datetime.now()})
+                    if access_token:
+                        created.write({'oauth_access_token': access_token})
+                    try:
+                        if combined_claims:
+                            created.write({'singpass_claims': json.dumps(combined_claims)})
+                    except Exception:
+                        _logger.debug('Unable to persist singpass_claims on created user')
+                    try:
+                        self._update_user_from_singpass_claims(created, combined_claims)
+                    except Exception:
+                        _logger.debug('Skipping field sync for newly created user')
+                    # Assign only portal group to avoid dual user types
+                    portal_group = self.env.ref('base.group_portal', raise_if_not_found=False)
+                    if portal_group:
+                        created.sudo().write({'groups_id': [(6, 0, [portal_group.id])]})
+                        _logger.info('Assigned portal-only group to signup-created Singpass user %s', created.login)
+                return login
         except Exception as e:
             _logger.error("Singpass authentication failed: %s", e, exc_info=True)
             raise AccessDenied()
@@ -244,13 +313,14 @@ class ResUsers(models.Model):
             'active': True,
         }
         
-        # Apply custom user mapping if configured
+        # Apply custom user mapping with dot-path support
         if provider.singpass_user_mapping:
             try:
                 mapping_config = json.loads(provider.singpass_user_mapping)
-                for odoo_field, singpass_claim in mapping_config.items():
-                    if singpass_claim in validation:
-                        user_vals[odoo_field] = validation[singpass_claim]
+                for odoo_field, claim_path in mapping_config.items():
+                    value = self._get_claim_path_value(validation, claim_path)
+                    if value not in (None, ''):
+                        user_vals[odoo_field] = value
             except (json.JSONDecodeError, KeyError) as e:
                 _logger.warning('Invalid user mapping configuration: %s', str(e))
         
@@ -259,7 +329,8 @@ class ResUsers(models.Model):
         # Give them portal rights (mandatory or login fails)
         portal_group = self.env.ref('base.group_portal', raise_if_not_found=False)
         if portal_group:
-            user.sudo().groups_id = [(4, portal_group.id)]
+            user.sudo().write({'groups_id': [(6, 0, [portal_group.id])]})
+            _logger.info('Verified portal-only group on created Singpass user %s', user.login)
         
         _logger.info('Created new Singpass user: %s', user.login)
         return user
@@ -278,5 +349,49 @@ class ResUsers(models.Model):
         if update_vals:
             user.write(update_vals)
             _logger.info('Updated user %s with Singpass claims', user.login)
+
+        # Apply mapping for nested partner fields if configured
+        provider = user.singpass_provider_id
+        if provider and provider.singpass_user_mapping:
+            try:
+                mapping_config = json.loads(provider.singpass_user_mapping)
+                partner_updates = {}
+                for odoo_field, claim_path in mapping_config.items():
+                    if odoo_field.startswith('partner_id.'):
+                        field_name = odoo_field.split('.', 1)[1]
+                        value = self._get_claim_path_value(validation, claim_path)
+                        if value not in (None, ''):
+                            partner_updates[field_name] = value
+                if partner_updates and user.partner_id:
+                    user.partner_id.write(partner_updates)
+                    _logger.info('Updated partner fields for user %s from Singpass claims', user.login)
+            except Exception as e:
+                _logger.debug('Partner field mapping failed: %s', e)
+
+    @api.model
+    def _get_claim_path_value(self, claims, path):
+        """Resolve a dotted path in claims, supporting `.value` extraction in nested dicts.
+
+        Examples:
+        - 'regadd.street' → claims['regadd']['street']['value'] if present
+        - 'mobileno.nbr' → claims['mobileno']['nbr']
+        - 'email' → claims['email']
+        """
+        try:
+            if not isinstance(claims, dict) or not path:
+                return None
+            parts = str(path).split('.')
+            cur = claims
+            for p in parts:
+                if isinstance(cur, dict) and p in cur:
+                    cur = cur[p]
+                else:
+                    return None
+            # Unwrap {'value': x}
+            if isinstance(cur, dict) and 'value' in cur:
+                return cur.get('value')
+            return cur
+        except Exception:
+            return None
     
     # Avoid overriding core _check_credentials; rely on auth_oidc handling.

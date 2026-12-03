@@ -50,3 +50,4 @@ package.json
 /share/
 /src/
 *.py[cod]
+!.pre-commit-config.yaml
